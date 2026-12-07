@@ -1,0 +1,33 @@
+name: Unzip upload
+on:
+  push:
+    paths: ['upload/*.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract the zip
+        run: |
+          set -e
+          zip=$(ls upload/*.zip | head -1)
+          mkdir /tmp/x
+          unzip -q "$zip" -d /tmp/x
+          # إن كان كل شيء داخل مجلد واحد (مثل Xcodes-main) نأخذ ما بداخله
+          if [ "$(ls -A /tmp/x | wc -l)" = 1 ] && [ -d "$(echo /tmp/x/*)" ]; then
+            src=$(echo /tmp/x/*)
+          else
+            src=/tmp/x
+          fi
+          rsync -a --exclude='.git' --exclude='.github' "$src"/ ./
+          rm -f "$zip"
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Unzip upload" || echo "nothing to commit"
+          git push
